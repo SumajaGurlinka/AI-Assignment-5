@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Parser</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #13131a;
+            --surface2: #1c1c26;
+            --border: #2a2a3a;
+            --accent: #7c5cfc;
+            --accent2: #00e5b0;
+            --text: #e8e8f0;
+            --text-muted: #6b6b80;
+            --error: #ff4d6d;
+            --success: #00e5b0;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'DM Mono', monospace;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Background grid */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 40px 40px;
+            opacity: 0.3;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 40px 24px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            margin-bottom: 48px;
+            animation: fadeDown 0.6s ease both;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(124, 92, 252, 0.15);
+            border: 1px solid rgba(124, 92, 252, 0.4);
+            color: var(--accent);
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            padding: 6px 16px;
+            border-radius: 2px;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(36px, 6vw, 64px);
+            font-weight: 800;
+            line-height: 1;
+            letter-spacing: -2px;
+            margin-bottom: 12px;
+        }
+
+        h1 span {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+
+        /* Main grid */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        @media (max-width: 768px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 24px;
+            animation: fadeUp 0.6s ease both;
+        }
+
+        .card-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title::before {
+            content: '';
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: var(--accent);
+            border-radius: 50%;
+        }
+
+        /* Textarea */
+        textarea {
+            width: 100%;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text);
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            line-height: 1.7;
+            padding: 16px;
+            resize: vertical;
+            min-height: 320px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            border-color: var(--accent);
+        }
+
+        textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        /* Button */
+        .btn {
+            width: 100%;
+            margin-top: 16px;
+            padding: 14px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: #9070ff;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 24px rgba(124, 92, 252, 0.4);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn.loading::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+            animation: shimmer 1.2s infinite;
+        }
+
+        /* Result panel */
+        .result-panel {
+            min-height: 420px;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 360px;
+            color: var(--text-muted);
+            gap: 12px;
+        }
+
+        .empty-icon {
+            font-size: 40px;
+            opacity: 0.4;
+        }
+
+        .empty-text {
+            font-size: 12px;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        /* Parsed result */
+        .parsed-result { display: none; }
+        .parsed-result.visible { display: block; }
+
+        .profile-header {
+            background: linear-gradient(135deg, rgba(124,92,252,0.15), rgba(0,229,176,0.1));
+            border: 1px solid rgba(124,92,252,0.3);
+            border-radius: 6px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .profile-name {
+            font-family: 'Syne', sans-serif;
+            font-size: 22px;
+            font-weight: 800;
+            margin-bottom: 6px;
+        }
+
+        .profile-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .profile-meta span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Sections */
+        .section { margin-bottom: 20px; }
+
+        .section-label {
+            font-size: 10px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--accent2);
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        /* Skills */
+        .skills-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .skill-tag {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 3px;
+            padding: 4px 10px;
+            font-size: 11px;
+            color: var(--accent2);
+            letter-spacing: 0.5px;
+        }
+
+        /* Experience / Education items */
+        .item {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-left: 2px solid var(--accent);
+            border-radius: 4px;
+            padding: 14px;
+            margin-bottom: 10px;
+        }
+
+        .item-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 2px;
+        }
+
+        .item-sub {
+            font-size: 11px;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .item-duration {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .item-responsibilities {
+            list-style: none;
+            padding: 0;
+        }
+
+        .item-responsibilities li {
+            font-size: 11px;
+            color: var(--text-muted);
+            padding: 2px 0;
+            padding-left: 12px;
+            position: relative;
+        }
+
+        .item-responsibilities li::before {
+            content: '→';
+            position: absolute;
+            left: 0;
+            color: var(--accent);
+            font-size: 10px;
+        }
+
+        /* Experience years badge */
+        .exp-badge {
+            display: inline-block;
+            background: rgba(0,229,176,0.1);
+            border: 1px solid rgba(0,229,176,0.3);
+            color: var(--accent2);
+            font-size: 11px;
+            padding: 4px 12px;
+            border-radius: 2px;
+            margin-bottom: 16px;
+        }
+
+        /* Cert tags */
+        .cert-tag {
+            background: rgba(124,92,252,0.1);
+            border: 1px solid rgba(124,92,252,0.3);
+            color: var(--accent);
+            border-radius: 3px;
+            padding: 4px 10px;
+            font-size: 11px;
+            display: inline-block;
+            margin: 4px 4px 0 0;
+        }
+
+        /* JSON view toggle */
+        .toggle-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .toggle-btn {
+            flex: 1;
+            padding: 8px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-muted);
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 1px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .toggle-btn.active {
+            background: rgba(124,92,252,0.15);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .json-view {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 16px;
+            font-size: 11px;
+            line-height: 1.8;
+            overflow-x: auto;
+            max-height: 400px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .json-view.visible { display: block; }
+        .visual-view.hidden { display: none; }
+
+        /* Error */
+        .error-msg {
+            background: rgba(255,77,109,0.1);
+            border: 1px solid rgba(255,77,109,0.3);
+            color: var(--error);
+            border-radius: 6px;
+            padding: 14px 16px;
+            font-size: 12px;
+            margin-top: 12px;
+            display: none;
+        }
+
+        .error-msg.visible { display: block; }
+
+        /* Animations */
+        @keyframes fadeDown {
+            from { opacity: 0; transform: translateY(-20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes shimmer {
+            from { transform: translateX(-100%); }
+            to   { transform: translateX(100%); }
+        }
+
+        .card:nth-child(2) { animation-delay: 0.1s; }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <header>
+        <div class="badge">AI Powered</div>
+        <h1>Resume <span>Parser</span></h1>
+        <p class="subtitle">Paste any resume → Get structured JSON instantly</p>
+    </header>
+
+    <div class="grid">
+
+        <!-- Input Card -->
+        <div class="card">
+            <div class="card-title">Input Resume</div>
+            <textarea id="resumeInput" placeholder="Paste your resume text here...
+
+Example:
+John Doe
+john@email.com | +91 9876543210 | Hyderabad
+
+SKILLS
+Python, Flask, SQL, Machine Learning, React
+
+EXPERIENCE
+Software Developer at TCS (2021 - 2024)
+- Built REST APIs using Flask
+- Worked on ML models
+
+EDUCATION
+B.Tech CSE - JNTU Hyderabad, 2021"></textarea>
+
+            <div class="error-msg" id="errorMsg"></div>
+
+            <button class="btn" id="parseBtn" onclick="parseResume()">
+                ⚡ Parse Resume
+            </button>
+        </div>
+
+        <!-- Result Card -->
+        <div class="card result-panel">
+            <div class="card-title">Extracted Data</div>
+
+            <!-- Empty state -->
+            <div class="empty-state" id="emptyState">
+                <div class="empty-icon">📄</div>
+                <div class="empty-text">Paste a resume and click<br>Parse Resume to extract data</div>
+            </div>
+
+            <!-- Parsed result -->
+            <div class="parsed-result" id="parsedResult">
+
+                <div class="toggle-row">
+                    <button class="toggle-btn active" id="visualBtn" onclick="switchView('visual')">Visual</button>
+                    <button class="toggle-btn" id="jsonBtn" onclick="switchView('json')">Raw JSON</button>
+                </div>
+
+                <!-- Visual View -->
+                <div class="visual-view" id="visualView">
+                    <div class="profile-header">
+                        <div class="profile-name" id="rName">—</div>
+                        <div class="profile-meta">
+                            <span id="rEmail"></span>
+                            <span id="rPhone"></span>
+                            <span id="rLocation"></span>
+                        </div>
+                    </div>
+
+                    <div id="rExpBadge"></div>
+
+                    <div class="section" id="skillsSection">
+                        <div class="section-label">Skills</div>
+                        <div class="skills-wrap" id="rSkills"></div>
+                    </div>
+
+                    <div class="section" id="expSection">
+                        <div class="section-label">Experience</div>
+                        <div id="rExp"></div>
+                    </div>
+
+                    <div class="section" id="eduSection">
+                        <div class="section-label">Education</div>
+                        <div id="rEdu"></div>
+                    </div>
+
+                    <div class="section" id="certSection">
+                        <div class="section-label">Certifications</div>
+                        <div id="rCerts"></div>
+                    </div>
+                </div>
+
+                <!-- JSON View -->
+                <pre class="json-view" id="jsonView"></pre>
+
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+let currentData = null;
+
+async function parseResume() {
+    const text = document.getElementById("resumeInput").value.trim();
+    const btn = document.getElementById("parseBtn");
+    const errorMsg = document.getElementById("errorMsg");
+
+    // Reset error
+    errorMsg.classList.remove("visible");
+    errorMsg.textContent = "";
+
+    if (!text) {
+        showError("Please paste your resume text first.");
+        return;
+    }
+
+    // Loading state
+    btn.disabled = true;
+    btn.classList.add("loading");
+    btn.textContent = "Parsing...";
+
+    try {
+        const response = await fetch("/parse-resume", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ resume_text: text })
+        });
+
+        const result = await response.json();
+
+        if (result.error) {
+            showError(result.error);
+            return;
+        }
+
+        currentData = result.data;
+        displayResult(currentData);
+
+    } catch (err) {
+        showError("Connection error. Make sure the server is running.");
+    } finally {
+        btn.disabled = false;
+        btn.classList.remove("loading");
+        btn.textContent = "⚡ Parse Resume";
+    }
+}
+
+function displayResult(data) {
+    // Hide empty state, show result
+    document.getElementById("emptyState").style.display = "none";
+    document.getElementById("parsedResult").classList.add("visible");
+
+    // Profile
+    document.getElementById("rName").textContent = data.name || "Name not found";
+
+    const email = document.getElementById("rEmail");
+    email.textContent = data.email ? "✉ " + data.email : "";
+
+    const phone = document.getElementById("rPhone");
+    phone.textContent = data.phone ? "📞 " + data.phone : "";
+
+    const loc = document.getElementById("rLocation");
+    loc.textContent = data.location ? "📍 " + data.location : "";
+
+    // Experience badge
+    const expBadge = document.getElementById("rExpBadge");
+    if (data.total_experience_years) {
+        expBadge.innerHTML = `<div class="exp-badge">⏱ ${data.total_experience_years} Years Total Experience</div>`;
+    }
+
+    // Skills
+    const skillsWrap = document.getElementById("rSkills");
+    skillsWrap.innerHTML = "";
+    if (data.skills && data.skills.length > 0) {
+        data.skills.forEach(skill => {
+            skillsWrap.innerHTML += `<span class="skill-tag">${skill}</span>`;
+        });
+        document.getElementById("skillsSection").style.display = "block";
+    } else {
+        document.getElementById("skillsSection").style.display = "none";
+    }
+
+    // Experience
+    const expDiv = document.getElementById("rExp");
+    expDiv.innerHTML = "";
+    if (data.experience && data.experience.length > 0) {
+        data.experience.forEach(exp => {
+            const resp = exp.responsibilities && exp.responsibilities.length > 0
+                ? `<ul class="item-responsibilities">${exp.responsibilities.map(r => `<li>${r}</li>`).join("")}</ul>`
+                : "";
+            expDiv.innerHTML += `
+                <div class="item">
+                    <div class="item-title">${exp.role || "Role"}</div>
+                    <div class="item-sub">${exp.company || "Company"}</div>
+                    <div class="item-duration">${exp.duration || ""}</div>
+                    ${resp}
+                </div>`;
+        });
+        document.getElementById("expSection").style.display = "block";
+    } else {
+        document.getElementById("expSection").style.display = "none";
+    }
+
+    // Education
+    const eduDiv = document.getElementById("rEdu");
+    eduDiv.innerHTML = "";
+    if (data.education && data.education.length > 0) {
+        data.education.forEach(edu => {
+            eduDiv.innerHTML += `
+                <div class="item" style="border-left-color: var(--accent2)">
+                    <div class="item-title">${edu.degree || "Degree"}</div>
+                    <div class="item-sub" style="color:var(--accent2)">${edu.college || "College"}</div>
+                    <div class="item-duration">${edu.year || ""} ${edu.grade ? "· " + edu.grade : ""}</div>
+                </div>`;
+        });
+        document.getElementById("eduSection").style.display = "block";
+    } else {
+        document.getElementById("eduSection").style.display = "none";
+    }
+
+    // Certifications
+    const certDiv = document.getElementById("rCerts");
+    certDiv.innerHTML = "";
+    if (data.certifications && data.certifications.length > 0) {
+        data.certifications.forEach(cert => {
+            certDiv.innerHTML += `<span class="cert-tag">🏆 ${cert}</span>`;
+        });
+        document.getElementById("certSection").style.display = "block";
+    } else {
+        document.getElementById("certSection").style.display = "none";
+    }
+
+    // JSON view
+    document.getElementById("jsonView").textContent = JSON.stringify(data, null, 2);
+}
+
+function switchView(view) {
+    const visualView = document.getElementById("visualView");
+    const jsonView = document.getElementById("jsonView");
+    const visualBtn = document.getElementById("visualBtn");
+    const jsonBtn = document.getElementById("jsonBtn");
+
+    if (view === "visual") {
+        visualView.classList.remove("hidden");
+        jsonView.classList.remove("visible");
+        visualBtn.classList.add("active");
+        jsonBtn.classList.remove("active");
+    } else {
+        visualView.classList.add("hidden");
+        jsonView.classList.add("visible");
+        jsonBtn.classList.add("active");
+        visualBtn.classList.remove("active");
+    }
+}
+
+function showError(msg) {
+    const errorMsg = document.getElementById("errorMsg");
+    errorMsg.textContent = "⚠ " + msg;
+    errorMsg.classList.add("visible");
+}
+</script>
+</body>
+</html>
